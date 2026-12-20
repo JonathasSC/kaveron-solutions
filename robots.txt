@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://syspe.solutions/sitemap.xml
+Sitemap: https://kaveron.com.br/sitemap.xml

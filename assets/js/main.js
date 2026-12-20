@@ -1,19 +1,9 @@
 (function () {
   "use strict";
 
-  var CFG = window.SYSPE_CONFIG || {};
+  var CFG = window.KAVERON_CONFIG || {};
   var root = document.documentElement;
   root.classList.add("js");
-
-  /* ---------- Armazenamento seguro (pode falhar em modo privado) ---------- */
-  var store = {
-    get: function (k) {
-      try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; }
-    },
-    set: function (k, v) {
-      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignora */ }
-    }
-  };
 
   /* ---------- Links de WhatsApp ----------
      Qualquer elemento com [data-whatsapp] vira link para o WhatsApp.
@@ -151,7 +141,7 @@
   }
 
   /* ---------- Relatos de clientes ----------
-     Montados a partir de SYSPE_CONFIG.relatos. Sem relatos, a seção continua oculta. */
+     Montados a partir de KAVERON_CONFIG.relatos. Sem relatos, a seção continua oculta. */
   (function () {
     var lista = (CFG.relatos || []).filter(function (r) { return r && r.texto && r.nome; });
 
@@ -160,7 +150,7 @@
     var previa = /[?&]previa=relatos\b/.test(location.search) && !lista.length;
     if (previa) {
       lista = [
-        { texto: "Exemplo de relato em destaque. Aqui entra o depoimento principal, contando o problema que a empresa tinha e o que mudou depois do trabalho com a SysPE.", nome: "Nome do Cliente", cargo: "Cargo", empresa: "Empresa" },
+        { texto: "Exemplo de relato em destaque. Aqui entra o depoimento principal, contando o problema que a empresa tinha e o que mudou depois do trabalho com a Kaveron.", nome: "Nome do Cliente", cargo: "Cargo", empresa: "Empresa" },
         { texto: "Exemplo de relato curto, com uma ou duas frases sobre a experiência.", nome: "Outra Pessoa", cargo: "Cargo", empresa: "Empresa" },
         { texto: "Mais um exemplo de relato para mostrar como ficam duas colunas lado a lado.", nome: "Terceira Pessoa", cargo: "Cargo" }
       ];
@@ -207,124 +197,11 @@
     if (secao) secao.hidden = false;
   })();
 
-  /* ---------- Repositórios do GitHub ---------- */
-  var CORES = {
-    Python: "#3572A5", JavaScript: "#f1e05a", TypeScript: "#3178c6", Go: "#00ADD8",
-    Java: "#b07219", "C#": "#178600", PHP: "#4F5D95", Ruby: "#701516", Rust: "#dea584",
-    Shell: "#89e051", HTML: "#e34c26", CSS: "#563d7c", Kotlin: "#A97BFF", Dart: "#00B4AB",
-    Vue: "#41b883", Dockerfile: "#384d54", C: "#555555", "C++": "#f34b7d", Elixir: "#6e4a7e"
-  };
-
+  /* ---------- Utilitário ---------- */
   function el(tag, cls, texto) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (texto != null) n.textContent = texto;
     return n;
-  }
-
-  var ICONE_ESTRELA = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>';
-
-  function cardRepo(r) {
-    var li = el("li");
-    var art = el("article", "repo");
-    var a = el("a", "repo-nome");
-    a.href = r.html_url;
-    a.rel = "noopener";
-    a.appendChild(el("span", "org", (CFG.githubOrg || "") + "/"));
-    a.appendChild(document.createTextNode(r.name));
-    art.appendChild(a);
-    art.appendChild(el("p", "repo-desc", r.description || "Sem descrição."));
-
-    var meta = el("div", "repo-meta");
-    if (r.language) {
-      var lang = el("span");
-      var ponto = el("i", "ponto-linguagem");
-      ponto.style.background = CORES[r.language] || "#8a94a6";
-      lang.appendChild(ponto);
-      lang.appendChild(document.createTextNode(r.language));
-      meta.appendChild(lang);
-    }
-    if (r.stargazers_count > 0) {
-      var est = el("span");
-      est.innerHTML = ICONE_ESTRELA;
-      est.appendChild(document.createTextNode(String(r.stargazers_count)));
-      est.setAttribute("aria-label", r.stargazers_count + " estrelas");
-      meta.appendChild(est);
-    }
-    if (meta.childNodes.length) art.appendChild(meta);
-    li.appendChild(art);
-    return li;
-  }
-
-  function esqueletos(lista, n) {
-    lista.innerHTML = "";
-    for (var i = 0; i < n; i++) {
-      var li = el("li");
-      var art = el("article", "repo carregando");
-      art.setAttribute("aria-hidden", "true");
-      [55, 90, 70].forEach(function (w) {
-        var b = el("div", "barra");
-        b.style.width = w + "%";
-        art.appendChild(b);
-      });
-      li.appendChild(art);
-      lista.appendChild(li);
-    }
-  }
-
-  function renderizar(lista, repos) {
-    var limite = parseInt(lista.getAttribute("data-repos"), 10) || repos.length;
-    lista.innerHTML = "";
-    lista.setAttribute("aria-busy", "false");
-    repos.slice(0, limite).forEach(function (r) { lista.appendChild(cardRepo(r)); });
-  }
-
-  function carregarRepos() {
-    var chave = "syspe-repos:" + CFG.githubOrg;
-    var cache = store.get(chave);
-    var validade = (CFG.cacheMinutos || 60) * 60 * 1000;
-    if (cache && cache.t && Date.now() - cache.t < validade && Array.isArray(cache.repos)) {
-      return Promise.resolve(cache.repos);
-    }
-    var url = "https://api.github.com/orgs/" + encodeURIComponent(CFG.githubOrg) +
-      "/repos?type=public&sort=updated&direction=desc&per_page=100";
-    return fetch(url, { headers: { Accept: "application/vnd.github+json" } })
-      .then(function (res) {
-        if (!res.ok) throw new Error("GitHub " + res.status);
-        return res.json();
-      })
-      .then(function (dados) {
-        var repos = dados
-          .filter(function (r) { return !r.fork && !r.archived; })
-          .sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); })
-          .slice(0, CFG.maxRepos || 30)
-          .map(function (r) {
-            return {
-              name: r.name,
-              html_url: r.html_url,
-              description: r.description,
-              language: r.language,
-              stargazers_count: r.stargazers_count
-            };
-          });
-        store.set(chave, { t: Date.now(), repos: repos });
-        return repos;
-      });
-  }
-
-  var listas = document.querySelectorAll("[data-repos]");
-  if (listas.length) {
-    listas.forEach(function (l) {
-      l.setAttribute("aria-busy", "true");
-      esqueletos(l, Math.min(parseInt(l.getAttribute("data-repos"), 10) || 6, 6));
-    });
-    carregarRepos()
-      .then(function (repos) {
-        if (!repos.length) throw new Error("vazio");
-        listas.forEach(function (l) { renderizar(l, repos); });
-      })
-      .catch(function () {
-        listas.forEach(function (l) { renderizar(l, [CFG.destaque]); });
-      });
   }
 })();
